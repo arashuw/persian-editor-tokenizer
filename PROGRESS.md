@@ -21,8 +21,8 @@
 ### Concepts Reviewed
 
 * Difference between `warn` and `ERR!`, and the meaning of `peer dependency` in npm.
-* Difference between `npm run dev` and `npm run build`, and generated directories (`.next/`, `out/`, `node\\\_modules/`).
-* Transitive dependencies in `node\\\_modules/`.
+* Difference between `npm run dev` and `npm run build`, and generated directories (`.next/`, `out/`, `node\\\\\\\_modules/`).
+* Transitive dependencies in `node\\\\\\\_modules/`.
 * Meaning of `origin` in Git and using commits as safe restore points.
 * Server-side adapters (OpenNext) vs. pure static asset hosting on Cloudflare.
 
@@ -59,7 +59,7 @@
 
 \- \*\*Clean dependency resolution over `--force`:\*\* Checked local Node version first and aligned `@types/node` instead of bypassing npm warnings.
 
-\- \*\*Unicode escapes \& single-pass Regex:\*\* Used explicit Unicode ranges (`\\u064A`, `\\u0660-\\u0669`, etc.) and linear Regex patterns to prevent visual ambiguity and ReDoS.
+\- \*\*Unicode escapes \& single-pass Regex:\*\* Used explicit Unicode ranges (`\\\\u064A`, `\\\\u0660-\\\\u0669`, etc.) and linear Regex patterns to prevent visual ambiguity and ReDoS.
 
 \- \*\*`.ts` vs `.tsx` boundary:\*\* Kept `src/lib/` strictly `.ts` (pure logic, fast millisecond tests) separated from React UI (`.tsx`).
 
@@ -70,4 +70,44 @@
 \### Next Step (Day 3)
 
 \- Implement Persian ZWNJ (نیم‌فاصله) rules or build the client-side tokenizer/counter module (`src/lib/tokenizer/`) and connect the engine to the first UI draft.
+
+\## Day 3 — ZWNJ Normalization \& Persian Tokenizer Engine (Completed)
+
+
+
+\### Completed Tasks
+
+\- Completed `src/lib/normalizer/` by adding ZWNJ (نیم‌فاصله) support:
+
+&#x20; - `zwnj.ts`: Cleanup of duplicate/stray `\\u200C`, automatic ZWNJ for `می`/`نمی`, `ها` (and derivatives), and `تر`/`ترین` using Unicode-aware boundaries and lookaheads
+
+&#x20; - Updated `index.ts` pipeline order (`characters` → `digits` → `zwnj` → `spacing`) with toggleable `zwnj` option and regression tests
+
+\- Implemented the client-side analysis and token estimation engine under `src/lib/tokenizer/`:
+
+&#x20; - `stats.ts`: Accurate Persian-aware metrics (`characters`, `charactersNoSpaces`, `words` preserving ZWNJ words, `lines`, `paragraphs`, `zwnjCount`)
+
+&#x20; - `estimate.ts`: Zero-dependency $O(n)$ Persian-aware token estimator (`estimatedTokens`, `persianChars`, `latinChars`, `otherChars`) using Unicode-safe iteration (`for...of`)
+
+&#x20; - `index.ts`: Unified `analyzeText` barrel entry combining `TextStats` and `TokenEstimate`
+
+\- Reached 33 passing tests across 8 `.test.ts` files and verified clean static production build (`npm run build`)
+
+
+
+\### Key Decisions \& Concepts
+
+\- \*\*Pipeline ordering \& regression guard:\*\* Running `zwnj` after `characters` ensures Arabic `مي` is normalized before ZWNJ rules run, and running it before `spacing` cleans up leftover spaces from removed stray ZWNJs.
+
+\- \*\*Unicode word boundaries \& `for...of`:\*\* Avoided ASCII-only `\\b` for Persian text and used `for...of` + `codePointAt` so multi-byte emojis are never split mid-character.
+
+\- \*\*Zero-dependency heuristic tokenizer for MVP:\*\* Kept the static bundle fast (no multi-megabyte WASM dictionaries) while being far more accurate for Persian than naive `length / 4`.
+
+\- \*\*Clean two-function boundary:\*\* The entire `src/lib/` layer now exposes just `normalizePersianText` and `analyzeText` for the upcoming UI.
+
+
+
+\### Next Step (Day 4)
+
+\- Build the interactive RTL Persian Editor \& Tokenizer UI (`src/components/` and `src/app/page.tsx`), wire up `normalizePersianText` and `analyzeText`, add live stats/token cards, rule toggles, and copy/clear actions, then deploy live to Cloudflare.
 
