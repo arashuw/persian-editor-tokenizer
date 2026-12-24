@@ -1,67 +1,171 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useMemo, useRef, useState } from "react";
+import { normalizePersianText } from "@/lib/normalizer";
+import { analyzeText } from "@/lib/tokenizer";
+import { TopBar, type Theme } from "@/components/TopBar";
+import {
+  EditorPanel,
+  type NormalizationDiff,
+} from "@/components/EditorPanel";
+import {
+  AnalysisSidebar,
+  type ActiveNormalizeOptions,
+} from "@/components/AnalysisSidebar";
+
+const SAMPLE_TEXT = `سلام ،   اين يك متن نمونه براي بررسي ويراستار فارسي است.نسخه 2.5 اين ابزار مي تواند حروف عربي، كتاب ها و پسوندهاي بزرگ تر و سريع ترين را استاندارد كند.
+
+همچنين نشاني https://example.com/docs و ساعت 14:30 ساختار درست خود را حفظ مي كنند و تخمين توكن براي مدل هاي زباني مانند Gemini و GPT به صورت زنده محاسبه مي شود.`;
+
+const DEFAULT_OPTIONS: ActiveNormalizeOptions = {
+  characters: true,
+  digits: "fa",
+  zwnj: true,
+  spacing: true,
+};
+
+export default function HomePage() {
+  const [theme, setTheme] = useState<Theme>("light");
+  const [text, setText] = useState("");
+  const [previousText, setPreviousText] = useState<string | null>(null);
+  const [lastDiff, setLastDiff] = useState<NormalizationDiff | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [options, setOptions] =
+    useState<ActiveNormalizeOptions>(DEFAULT_OPTIONS);
+
+  const copyTimeoutRef = useRef<number | null>(null);
+
+  const analysis = useMemo(() => analyzeText(text), [text]);
+
+  useEffect(() => {
+    if (theme === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current !== null) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }
+
+  function handleTextChange(nextValue: string) {
+    setText(nextValue);
+    if (lastDiff !== null) {
+      setLastDiff(null);
+    }
+  }
+
+  function handleNormalize() {
+    if (text.length === 0) {
+      return;
+    }
+
+    const normalized = normalizePersianText(text, options);
+    const changed = normalized !== text;
+
+    if (changed) {
+      const after = analyzeText(normalized);
+      setPreviousText(text);
+      setText(normalized);
+      setLastDiff({
+        changed: true,
+        charactersDelta: after.characters - analysis.characters,
+        zwnjDelta: after.zwnjCount - analysis.zwnjCount,
+        tokensDelta: after.estimatedTokens - analysis.estimatedTokens,
+      });
+    } else {
+      setLastDiff({
+        changed: false,
+        charactersDelta: 0,
+        zwnjDelta: 0,
+        tokensDelta: 0,
+      });
+    }
+  }
+
+  function handleUndo() {
+    if (previousText === null) {
+      return;
+    }
+
+    setText(previousText);
+    setPreviousText(null);
+    setLastDiff(null);
+  }
+
+  async function handleCopy() {
+    if (text.length === 0) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+
+      if (copyTimeoutRef.current !== null) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+
+      copyTimeoutRef.current = window.setTimeout(() => {
+        setCopied(false);
+      }, 1800);
+    } catch {
+      // در صورت محدودیت دسترسی کلیپ‌بورد در مرورگر، بدون خطا ادامه می‌دهیم
+    }
+  }
+
+  function handleInsertSample() {
+    if (text.length > 0 && text !== SAMPLE_TEXT) {
+      setPreviousText(text);
+    }
+    setText(SAMPLE_TEXT);
+    setLastDiff(null);
+  }
+
+  function handleClear() {
+    if (text.length === 0) {
+      return;
+    }
+
+    setPreviousText(text);
+    setText("");
+    setLastDiff(null);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+    <div className="flex min-h-screen flex-col">
+      <TopBar theme={theme} onToggleTheme={handleToggleTheme} />
+
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+          <EditorPanel
+            text={text}
+            onChange={handleTextChange}
+            onNormalize={handleNormalize}
+            onUndo={handleUndo}
+            canUndo={previousText !== null}
+            onCopy={handleCopy}
+            copied={copied}
+            onInsertSample={handleInsertSample}
+            onClear={handleClear}
+            lastDiff={lastDiff}
+            zwnjCount={analysis.zwnjCount}
+          />
+
+          <AnalysisSidebar
+            analysis={analysis}
+            options={options}
+            onChangeOptions={setOptions}
+          />
         </div>
       </main>
     </div>

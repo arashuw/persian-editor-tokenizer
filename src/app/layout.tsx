@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
+import { Vazirmatn } from "next/font/google";
 import "./globals.css";
+
+const vazirmatn = Vazirmatn({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-vazirmatn",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "ویراستار و توکن‌شمار فارسی",
-  description: "اصلاح متن فارسی و شمارش توکن به‌صورت کامل در مرورگر",
+  description:
+    "استانداردسازی متن فارسی، اصلاح نیم‌فاصله و ارقام، و تخمین دقیق توکن در مرورگر",
 };
 
 export default function RootLayout({
@@ -12,8 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fa" dir="rtl">
-      <body className="antialiased">{children}</body>
+    <html lang="fa" dir="rtl" className={vazirmatn.variable}>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }
