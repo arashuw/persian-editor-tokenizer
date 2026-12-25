@@ -52,4 +52,20 @@ describe("computeTextDiff", () => {
     expect(reconstructBefore(segments)).toBe(before);
     expect(reconstructAfter(segments)).toBe(after);
   });
+  it("handles long ~400-word texts accurately without collapsing into full replace", () => {
+    const middleParagraph = Array.from(
+      { length: 40 },
+      (_, i) => `این جمله شماره ${i + 1} برای بررسی عملکرد الگوریتم مقایسه متن فارسی است.`
+    ).join(" ");
+
+    const before = `سلام دوست عزيز. ${middleParagraph} پایان متن قديمي.`;
+    const after = `سلام دوست عزیز. ${middleParagraph} پایان متن قدیمی.`;
+
+    const segments = computeTextDiff(before, after);
+    const equalLength = segments
+      .filter((s) => s.kind === "equal")
+      .reduce((sum, s) => sum + s.value.length, 0);
+
+    expect(equalLength).toBeGreaterThan(middleParagraph.length);
+  });
 });

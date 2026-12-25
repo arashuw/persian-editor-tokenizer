@@ -45,10 +45,7 @@ export default function HomePage() {
   const copyTimeoutRef = useRef<number | null>(null);
 
   const analysis = useMemo(() => analyzeText(text), [text]);
-  const modelEstimates = useMemo(
-    () => estimateTokensByModel(analysis),
-    [analysis],
-  );
+  const modelEstimates = useMemo(() => estimateTokensByModel(text), [text]);
   const isStorageLimitExceeded = isTextExceedingStorageLimit(text);
 
   useEffect(() => {
@@ -76,6 +73,9 @@ export default function HomePage() {
 
   function handleTextChange(nextValue: string) {
     updatePersistedState((prev) => ({ ...prev, text: nextValue }));
+    if (previousText !== null) {
+      setPreviousText(null);
+    }
     if (lastDiff !== null) {
       setLastDiff(null);
     }

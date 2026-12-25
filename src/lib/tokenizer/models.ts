@@ -1,6 +1,7 @@
-import type { TokenEstimate } from "./estimate";
+import { countTokens as countO200kTokens } from "gpt-tokenizer/encoding/o200k_base";
+import { countTokens as countCl100kTokens } from "gpt-tokenizer/encoding/cl100k_base";
 
-export type ModelId = "gemini" | "gpt-4o" | "claude";
+export type ModelId = "gpt-4o" | "gpt-4";
 
 export interface ModelProfile {
   id: ModelId;
@@ -8,11 +9,7 @@ export interface ModelProfile {
   tokenizerFamily: string;
   contextWindow: number;
   contextWindowLabel: string;
-  weights: {
-    persian: number;
-    latin: number;
-    other: number;
-  };
+  countTokens: (text: string) => number;
 }
 
 export interface ModelTokenEstimate {
@@ -27,51 +24,26 @@ export interface ModelTokenEstimate {
 
 export const MODEL_PROFILES: readonly ModelProfile[] = [
   {
-    id: "gemini",
-    name: "Gemini",
-    tokenizerFamily: "SentencePiece (256K)",
-    contextWindow: 1_000_000,
-    contextWindowLabel: "1M",
-    weights: {
-      persian: 0.48,
-      latin: 0.25,
-      other: 0.35,
-    },
-  },
-  {
     id: "gpt-4o",
-    name: "GPT-4o",
-    tokenizerFamily: "o200k_base (200K)",
+    name: "GPT-4o / o3",
+    tokenizerFamily: "o200k_base (دقیق)",
     contextWindow: 128_000,
     contextWindowLabel: "128K",
-    weights: {
-      persian: 0.56,
-      latin: 0.25,
-      other: 0.38,
-    },
+    countTokens: countO200kTokens,
   },
   {
-    id: "claude",
-    name: "Claude",
-    tokenizerFamily: "BPE",
-    contextWindow: 200_000,
-    contextWindowLabel: "200K",
-    weights: {
-      persian: 0.72,
-      latin: 0.26,
-      other: 0.42,
-    },
+    id: "gpt-4",
+    name: "GPT-4 / 3.5",
+    tokenizerFamily: "cl100k_base (دقیق)",
+    contextWindow: 128_000,
+    contextWindowLabel: "128K",
+    countTokens: countCl100kTokens,
   },
 ] as const;
 
-export function estimateTokensByModel(
-  estimate: Pick<TokenEstimate, "persianChars" | "latinChars" | "otherChars">,
-): ModelTokenEstimate[] {
-  const totalChars =
-    estimate.persianChars + estimate.latinChars + estimate.otherChars;
-
+export function estimateTokensByModel(text: string): ModelTokenEstimate[] {
   return MODEL_PROFILES.map((profile) => {
-    if (totalChars === 0) {
+    if (text.length === 0) {
       return {
         id: profile.id,
         name: profile.name,
@@ -83,15 +55,10 @@ export function estimateTokensByModel(
       };
     }
 
-    const rawScore =
-      estimate.persianChars * profile.weights.persian +
-      estimate.latinChars * profile.weights.latin +
-      estimate.otherChars * profile.weights.other;
-
-    const estimatedTokens = Math.max(1, Math.round(rawScore));
+    const estimatedTokens = profile.countTokens(text);
     const contextUsagePercent = Math.min(
       100,
-      (estimatedTokens / profile.contextWindow) * 100,
+      (estimatedTokens / profile.contextWindow) * 100
     );
 
     return {

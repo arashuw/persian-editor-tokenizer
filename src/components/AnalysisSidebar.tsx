@@ -84,14 +84,14 @@ export function AnalysisSidebar({
       aria-label="تحلیل متن و تنظیمات استانداردسازی"
       className="flex flex-col gap-4"
     >
-      {/* کارت اصلی: تخمین توکن و نوار ترکیب متن */}
+      {/* کارت اصلی: شمارش دقیق توکن و نوار ترکیب متن */}
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-sm)]">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-[14px] font-medium text-[var(--text-secondary)]">
-            تخمین توکن
+            تعداد توکن
           </h2>
           <span className="text-[13px] text-[var(--text-muted)]">
-            مدل‌های زبانی متداول
+            دقیق (<bdi dir="ltr">o200k_base</bdi>)
           </span>
         </div>
 

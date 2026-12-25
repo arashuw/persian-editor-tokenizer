@@ -6,6 +6,9 @@ export interface DiffSegment {
 }
 
 const DIFF_TOKEN_REGEX = /\s+|[،؛؟!.,:;()«»"[\]{}]+|[^\s،؛؟!.,:;()«»"[\]{}]+/g;
+const LINE_SPLIT_REGEX = /[^\n]*\n|[^\n]+/g;
+const SENTENCE_SPLIT_REGEX = /[^.!?؟؛\n]+[.!?؟؛\n]*|[.!?؟؛\n]+/g;
+
 const MAX_LCS_CELLS = 250_000;
 
 function tokenizeForDiff(text: string): string[] {
@@ -13,6 +16,20 @@ function tokenizeForDiff(text: string): string[] {
     return [];
   }
   return text.match(DIFF_TOKEN_REGEX) ?? [];
+}
+
+function splitLines(text: string): string[] {
+  if (text.length === 0) {
+    return [];
+  }
+  return text.match(LINE_SPLIT_REGEX) ?? [];
+}
+
+function splitSentences(text: string): string[] {
+  if (text.length === 0) {
+    return [];
+  }
+  return text.match(SENTENCE_SPLIT_REGEX) ?? [];
 }
 
 function coalesceSegments(segments: DiffSegment[]): DiffSegment[] {
@@ -96,14 +113,7 @@ function computeLcsDiff(a: string[], b: string[]): DiffSegment[] {
   return segments;
 }
 
-export function computeTextDiff(before: string, after: string): DiffSegment[] {
-  if (before === after) {
-    return before.length > 0 ? [{ kind: "equal", value: before }] : [];
-  }
-
-  const tokensA = tokenizeForDiff(before);
-  const tokensB = tokenizeForDiff(after);
-
+function diffTokenArrays(tokensA: string[], tokensB: string[]): DiffSegment[] {
   let start = 0;
   while (
     start < tokensA.length &&
@@ -134,7 +144,7 @@ export function computeTextDiff(before: string, after: string): DiffSegment[] {
   }
 
   segments.push(
-    ...computeLcsDiff(tokensA.slice(start, endA), tokensB.slice(start, endB)),
+    ...computeLcsDiff(tokensA.slice(start, endA), tokensB.slice(start, endB))
   );
 
   if (endA < tokensA.length) {
@@ -144,5 +154,84 @@ export function computeTextDiff(before: string, after: string): DiffSegment[] {
     });
   }
 
-  return coalesceSegments(segments);
+  return segments;
+}
+
+function refineChangedHunks(
+  coarseSegments: DiffSegment[],
+  refineFn: (removedText: string, addedText: string) => DiffSegment[]
+): DiffSegment[] {
+  const result: DiffSegment[] = [];
+  let removedBuf = "";
+  let addedBuf = "";
+
+  const flushHunk = () => {
+    if (removedBuf.length > 0 && addedBuf.length > 0) {
+      result.push(...refineFn(removedBuf, addedBuf));
+    } else if (removedBuf.length > 0) {
+      result.push({ kind: "removed", value: removedBuf });
+    } else if (addedBuf.length > 0) {
+      result.push({ kind: "added", value: addedBuf });
+    }
+    removedBuf = "";
+    addedBuf = "";
+  };
+
+  for (const segment of coarseSegments) {
+    if (segment.kind === "equal") {
+      flushHunk();
+      result.push(segment);
+    } else if (segment.kind === "removed") {
+      removedBuf += segment.value;
+    } else {
+      addedBuf += segment.value;
+    }
+  }
+
+  flushHunk();
+  return result;
+}
+
+function computeWordDiff(before: string, after: string): DiffSegment[] {
+  if (before === after) {
+    return before.length > 0 ? [{ kind: "equal", value: before }] : [];
+  }
+
+  const tokensA = tokenizeForDiff(before);
+  const tokensB = tokenizeForDiff(after);
+
+  // اگر خود این بخش در سطح کلمه کوچک است، مستقیم LCS سطح کلمه اجرا شود
+  if (tokensA.length * tokensB.length <= MAX_LCS_CELLS) {
+    return diffTokenArrays(tokensA, tokensB);
+  }
+
+  // برای پاراگراف‌های تک‌خطی بسیار بلند: ابتدا در سطح جمله تفکیک می‌کنیم
+  const sentencesA = splitSentences(before);
+  const sentencesB = splitSentences(after);
+
+  if (sentencesA.length > 1 || sentencesB.length > 1) {
+    const sentenceSegments = diffTokenArrays(sentencesA, sentencesB);
+    return refineChangedHunks(sentenceSegments, (removedText, addedText) =>
+      diffTokenArrays(tokenizeForDiff(removedText), tokenizeForDiff(addedText))
+    );
+  }
+
+  return diffTokenArrays(tokensA, tokensB);
+}
+
+export function computeTextDiff(before: string, after: string): DiffSegment[] {
+  if (before === after) {
+    return before.length > 0 ? [{ kind: "equal", value: before }] : [];
+  }
+
+  const linesA = splitLines(before);
+  const linesB = splitLines(after);
+
+  if (linesA.length > 1 || linesB.length > 1) {
+    const lineSegments = diffTokenArrays(linesA, linesB);
+    const refined = refineChangedHunks(lineSegments, computeWordDiff);
+    return coalesceSegments(refined);
+  }
+
+  return coalesceSegments(computeWordDiff(before, after));
 }

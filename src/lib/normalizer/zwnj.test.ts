@@ -29,4 +29,13 @@ describe("normalizeZwnj", () => {
     );
     expect(normalizeZwnj("می\u200C خواهم")).toBe("می\u200Cخواهم");
   });
+
+  it("respects exception lists for می and تر", () => {
+    expect(normalizeZwnj("جام می ناب")).toBe("جام می ناب");
+    expect(normalizeZwnj("لباس تر روی بند است")).toBe("لباس تر روی بند است");
+    expect(normalizeZwnj("میوه تر و تازه")).toBe("میوه تر و تازه");
+    expect(normalizeZwnj("او می رود و کتاب بهتر می خواند")).toBe(
+      "او می‌رود و کتاب بهتر می‌خواند"
+    );
+  });
 });

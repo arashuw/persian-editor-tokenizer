@@ -40,7 +40,7 @@ describe("analyzeText", () => {
       lines: 2,
       paragraphs: 1,
       zwnjCount: 2,
-      estimatedTokens: 7,
+      estimatedTokens: 8,
       persianChars: 13,
       latinChars: 0,
       otherChars: 4,

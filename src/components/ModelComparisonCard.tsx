@@ -30,15 +30,15 @@ export function ModelComparisonCard({ estimates }: ModelComparisonCardProps) {
 
   return (
     <section
-      aria-label="مقایسه تخمین توکن در مدل‌های زبانی"
+      aria-label="مقایسه تعداد دقیق توکن در مدل‌های OpenAI"
       className="rounded-2xl border border-(--border-hairline) bg-(--bg-surface) p-5 shadow-(--shadow-sm)"
     >
       <div className="mb-4 flex items-baseline justify-between gap-2">
         <h2 className="text-[15px] font-semibold text-(--text-primary)">
-          مقایسه مدل‌های زبانی
+          مقایسه مدل‌های OpenAI
         </h2>
         <span className="text-[12px] text-(--text-muted)">
-          بر اساس واژگان هر مدل
+          شمارش دقیق (BPE)
         </span>
       </div>
 
@@ -102,8 +102,9 @@ export function ModelComparisonCard({ estimates }: ModelComparisonCardProps) {
       </div>
 
       <p className="mt-4 border-t border-(--border-hairline) pt-3 text-[11px] leading-[1.6] text-(--text-muted)">
-        تخمین‌ها آفلاین و مبتنی بر وزن کاراکترهای فارسی و لاتین محاسبه می‌شوند و
-        ممکن است با توکنایزر رسمی هر مدل اندکی تفاوت داشته باشند.
+        شمارش توکن‌ها به‌صورت کاملاً آفلاین در مرورگر و با جداول رسمی OpenAI (
+        <bdi dir="ltr">o200k_base</bdi> و <bdi dir="ltr">cl100k_base</bdi>) انجام
+        می‌شود.
       </p>
     </section>
   );

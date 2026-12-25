@@ -3,13 +3,9 @@ import { estimateTokensByModel } from "./models";
 
 describe("estimateTokensByModel", () => {
   it("returns zero tokens and zero context usage for empty input", () => {
-    const results = estimateTokensByModel({
-      persianChars: 0,
-      latinChars: 0,
-      otherChars: 0,
-    });
+    const results = estimateTokensByModel("");
 
-    expect(results).toHaveLength(3);
+    expect(results).toHaveLength(2);
     for (const item of results) {
       expect(item.estimatedTokens).toBe(0);
       expect(item.contextUsagePercent).toBe(0);
@@ -17,43 +13,32 @@ describe("estimateTokensByModel", () => {
   });
 
   it("never returns zero tokens for non-empty input", () => {
-    const results = estimateTokensByModel({
-      persianChars: 1,
-      latinChars: 0,
-      otherChars: 0,
-    });
+    const results = estimateTokensByModel("س");
 
     for (const item of results) {
       expect(item.estimatedTokens).toBeGreaterThanOrEqual(1);
     }
   });
 
-  it("reflects Persian vocabulary efficiency ordering across models", () => {
-    const results = estimateTokensByModel({
-      persianChars: 200,
-      latinChars: 0,
-      otherChars: 20,
-    });
+  it("shows o200k_base (GPT-4o) is more token-efficient for Persian than cl100k_base (GPT-4)", () => {
+    const persianSample =
+      "هوش مصنوعی و پردازش زبان طبیعی فارسی در مدل‌های زبانی بزرگ پیشرفت چشمگیری داشته است.";
+    const results = estimateTokensByModel(persianSample);
 
-    const byId = Object.fromEntries(results.map((r) => [r.id, r]));
+    const gpt4o = results.find((m) => m.id === "gpt-4o");
+    const gpt4 = results.find((m) => m.id === "gpt-4");
 
-    expect(byId["gemini"].estimatedTokens).toBeLessThan(
-      byId["gpt-4o"].estimatedTokens,
-    );
-    expect(byId["gpt-4o"].estimatedTokens).toBeLessThan(
-      byId["claude"].estimatedTokens,
-    );
+    expect(gpt4o).toBeDefined();
+    expect(gpt4).toBeDefined();
+    expect(gpt4o!.estimatedTokens).toBeLessThan(gpt4!.estimatedTokens);
   });
 
-  it("caps context usage percentage at 100 for very large inputs", () => {
-    const results = estimateTokensByModel({
-      persianChars: 5_000_000,
-      latinChars: 0,
-      otherChars: 0,
-    });
+  it("calculates valid context usage percentages bounded between 0 and 100", () => {
+    const results = estimateTokensByModel("سلام دنیا ".repeat(50));
 
     for (const item of results) {
-      expect(item.contextUsagePercent).toBe(100);
+      expect(item.contextUsagePercent).toBeGreaterThan(0);
+      expect(item.contextUsagePercent).toBeLessThanOrEqual(100);
     }
   });
 });

@@ -36,3 +36,15 @@ describe("normalizePersianText", () => {
     ).toBe("كتاب 2026");
   });
 });
+describe("normalizePersianText", () => {
+  // ... تست‌های قبلی خودت همین‌جا هستند ...
+
+  it("preserves URLs and email addresses during full normalization", () => {
+    const input =
+      "برای مستندات به https://example.com/api/v2 مراجعه کنید یا به ali2024@gmail.com ایمیل بزنید.";
+    const output = normalizePersianText(input, { digits: "fa" });
+
+    expect(output).toContain("https://example.com/api/v2");
+    expect(output).toContain("ali2024@gmail.com");
+  });
+}); // <--- دقیقاً قبل از این خط
