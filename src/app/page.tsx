@@ -3,15 +3,18 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { normalizePersianText } from "@/lib/normalizer";
 import { analyzeText, estimateTokensByModel } from "@/lib/tokenizer";
+import { importFileText } from "@/lib/fileImport";
 import {
   getPersistedStateSnapshot,
   getServerStateSnapshot,
+  isTextExceedingStorageLimit,
   subscribePersistedState,
   updatePersistedState,
 } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
 import {
   EditorPanel,
+  type FileImportFeedback,
   type NormalizationDiff,
 } from "@/components/EditorPanel";
 import {
@@ -35,6 +38,9 @@ export default function HomePage() {
   const [lastDiff, setLastDiff] = useState<NormalizationDiff | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importFeedback, setImportFeedback] =
+    useState<FileImportFeedback | null>(null);
 
   const copyTimeoutRef = useRef<number | null>(null);
 
@@ -43,6 +49,7 @@ export default function HomePage() {
     () => estimateTokensByModel(analysis),
     [analysis],
   );
+  const isStorageLimitExceeded = isTextExceedingStorageLimit(text);
 
   useEffect(() => {
     if (theme === "dark") {
@@ -146,6 +153,7 @@ export default function HomePage() {
     updatePersistedState((prev) => ({ ...prev, text: SAMPLE_TEXT }));
     setLastDiff(null);
     setShowDiff(false);
+    setImportFeedback(null);
   }
 
   function handleClear() {
@@ -157,6 +165,39 @@ export default function HomePage() {
     updatePersistedState((prev) => ({ ...prev, text: "" }));
     setLastDiff(null);
     setShowDiff(false);
+    setImportFeedback(null);
+  }
+
+  async function handleImportFile(file: File) {
+    if (isImporting) {
+      return;
+    }
+
+    setIsImporting(true);
+    setImportFeedback(null);
+
+    const result = await importFileText(file);
+    setIsImporting(false);
+
+    if (!result.ok) {
+      setImportFeedback({
+        kind: "error",
+        message: result.error,
+      });
+      return;
+    }
+
+    if (text.length > 0 && text !== result.text) {
+      setPreviousText(text);
+    }
+
+    updatePersistedState((prev) => ({ ...prev, text: result.text }));
+    setLastDiff(null);
+    setShowDiff(false);
+    setImportFeedback({
+      kind: "success",
+      message: `فایل «${result.fileName}» با موفقیت بارگذاری شد.`,
+    });
   }
 
   return (
@@ -175,6 +216,11 @@ export default function HomePage() {
             copied={copied}
             onInsertSample={handleInsertSample}
             onClear={handleClear}
+            onImportFile={handleImportFile}
+            isImporting={isImporting}
+            importFeedback={importFeedback}
+            onDismissImportFeedback={() => setImportFeedback(null)}
+            isStorageLimitExceeded={isStorageLimitExceeded}
             lastDiff={lastDiff}
             showDiff={showDiff}
             onToggleDiff={() => setShowDiff((prev) => !prev)}

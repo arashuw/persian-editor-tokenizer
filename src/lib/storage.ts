@@ -10,6 +10,7 @@ export interface PersistedEditorState {
 }
 
 export const STORAGE_KEY = "persian-editor-tokenizer:v1";
+export const MAX_PERSISTED_TEXT_LENGTH = 100_000;
 
 export const DEFAULT_PERSISTED_STATE: PersistedEditorState = {
   theme: "light",
@@ -28,6 +29,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isValidDigitOption(value: unknown): value is DigitStyle | false {
   return value === "fa" || value === "en" || value === false;
+}
+
+export function isTextExceedingStorageLimit(text: string): boolean {
+  return text.length > MAX_PERSISTED_TEXT_LENGTH;
+}
+
+export function sanitizeStateForStorage(
+  state: PersistedEditorState,
+): PersistedEditorState {
+  if (!isTextExceedingStorageLimit(state.text)) {
+    return state;
+  }
+
+  return {
+    theme: state.theme,
+    text: "",
+    options: state.options,
+  };
 }
 
 export function parsePersistedState(raw: string | null): PersistedEditorState {
@@ -80,6 +99,7 @@ type Listener = () => void;
 
 const listeners = new Set<Listener>();
 let cachedState: PersistedEditorState | null = null;
+let lastSerializedPayload: string | null = null;
 
 function readFromBrowserStorage(): PersistedEditorState {
   if (typeof window === "undefined") {
@@ -98,8 +118,14 @@ function writeToBrowserStorage(state: PersistedEditorState): void {
     return;
   }
 
+  const serialized = JSON.stringify(sanitizeStateForStorage(state));
+  if (serialized === lastSerializedPayload) {
+    return;
+  }
+
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+    lastSerializedPayload = serialized;
   } catch {
     // در حالت Private مرورگر یا پر شدن حافظه بدون خطا ادامه می‌دهیم
   }
@@ -107,6 +133,7 @@ function writeToBrowserStorage(state: PersistedEditorState): void {
 
 function handleStorageEvent(event: StorageEvent): void {
   if (event.key === STORAGE_KEY || event.key === null) {
+    lastSerializedPayload = null;
     cachedState = readFromBrowserStorage();
     listeners.forEach((notify) => notify());
   }
