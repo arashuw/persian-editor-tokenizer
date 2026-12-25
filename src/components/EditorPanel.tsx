@@ -1,14 +1,27 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
-import { Check, Copy, FileText, Trash2, Undo2 } from "lucide-react";
+import { useMemo, type KeyboardEvent } from "react";
+import {
+  ArrowLeftRight,
+  Check,
+  Copy,
+  FileText,
+  Pencil,
+  Trash2,
+  Undo2,
+} from "lucide-react";
+import { computeTextDiff } from "@/lib/diff";
 
-export interface NormalizationDiff {
-  changed: boolean;
-  charactersDelta: number;
-  zwnjDelta: number;
-  tokensDelta: number;
-}
+export type NormalizationDiff =
+  | { changed: false }
+  | {
+      changed: true;
+      beforeText: string;
+      afterText: string;
+      charactersDelta: number;
+      zwnjDelta: number;
+      tokensDelta: number;
+    };
 
 interface EditorPanelProps {
   text: string;
@@ -21,6 +34,8 @@ interface EditorPanelProps {
   onInsertSample: () => void;
   onClear: () => void;
   lastDiff: NormalizationDiff | null;
+  showDiff: boolean;
+  onToggleDiff: () => void;
   zwnjCount: number;
 }
 
@@ -45,9 +60,20 @@ export function EditorPanel({
   onInsertSample,
   onClear,
   lastDiff,
+  showDiff,
+  onToggleDiff,
   zwnjCount,
 }: EditorPanelProps) {
   const isEmpty = text.length === 0;
+  const canShowDiff = lastDiff !== null && lastDiff.changed;
+  const isShowingDiff = showDiff && canShowDiff;
+
+  const diffSegments = useMemo(() => {
+    if (!isShowingDiff || !lastDiff || !lastDiff.changed) {
+      return [];
+    }
+    return computeTextDiff(lastDiff.beforeText, lastDiff.afterText);
+  }, [isShowingDiff, lastDiff]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -148,21 +174,85 @@ export function EditorPanel({
         </div>
       </div>
 
-      {/* فضای تایپ متن */}
-      <label htmlFor="persian-editor-input" className="sr-only">
-        متن فارسی برای ویرایش و تخمین توکن
-      </label>
-      <textarea
-        id="persian-editor-input"
-        dir="rtl"
-        value={text}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="متن فارسی را اینجا بنویسید یا جای‌گذاری کنید"
-        className="min-h-[360px] w-full flex-1 resize-y bg-transparent p-5 text-start text-[15px] leading-[1.7] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none lg:min-h-[460px]"
-      />
+      {/* فضای اصلی: یا ویرایشگر زنده یا نمای تفاوت تغییرات */}
+      {isShowingDiff ? (
+        <div
+          dir="rtl"
+          aria-label="نمای تفاوت تغییرات قبل و بعد از استانداردسازی"
+          className="flex min-h-90 flex-1 flex-col lg:min-h-115"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-raised)]/60 px-5 py-2.5 text-[13px]">
+            <div className="flex flex-wrap items-center gap-4 text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 rounded-sm bg-[var(--diff-removed-bg)] ring-1 ring-[var(--negative)]/40"
+                />
+                <span>حذف‌شده</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 rounded-sm bg-[var(--diff-added-bg)] ring-1 ring-[var(--positive)]/40"
+                />
+                <span>اصلاح‌شده</span>
+              </span>
+            </div>
 
-      {/* نوار وضعیت پایین: گزارش تغییرات و نشانگر نیم‌فاصله */}
+            <button
+              type="button"
+              onClick={onToggleDiff}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-[var(--accent)] transition-colors duration-150 hover:bg-[var(--bg-raised)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              <Pencil size={14} strokeWidth={1.5} />
+              <span>بازگشت به ویرایش</span>
+            </button>
+          </div>
+
+          <div className="flex-1 whitespace-pre-wrap break-words p-5 text-start text-[15px] leading-[1.85] text-[var(--text-primary)]">
+            {diffSegments.map((segment, index) => {
+              if (segment.kind === "removed") {
+                return (
+                  <del
+                    key={index}
+                    className="rounded bg-[var(--diff-removed-bg)] px-0.5 text-[var(--negative)] line-through decoration-[var(--negative)]/60"
+                  >
+                    {segment.value}
+                  </del>
+                );
+              }
+              if (segment.kind === "added") {
+                return (
+                  <ins
+                    key={index}
+                    className="rounded bg-[var(--diff-added-bg)] px-0.5 text-[var(--positive)] no-underline"
+                  >
+                    {segment.value}
+                  </ins>
+                );
+              }
+              return <span key={index}>{segment.value}</span>;
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
+          <label htmlFor="persian-editor-input" className="sr-only">
+            متن فارسی برای ویرایش و تخمین توکن
+          </label>
+          <textarea
+            id="persian-editor-input"
+            dir="rtl"
+            value={text}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="متن فارسی را اینجا بنویسید یا جای‌گذاری کنید"
+            className="min-h-90 w-full flex-1 resize-y bg-transparent p-5 text-start text-[15px] leading-[1.7] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none lg:min-h-115"
+          />
+        </>
+      )}
+
+      {/* نوار وضعیت پایین: گزارش تغییرات، دکمه نمایش تفاوت‌ها و نشانگر نیم‌فاصله */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-[var(--border-hairline)] bg-[var(--bg-raised)] px-4 py-3 text-[13px] text-[var(--text-secondary)]">
         <div className="flex flex-wrap items-center gap-4">
           {lastDiff === null ? (
@@ -210,6 +300,19 @@ export function EditorPanel({
                   {formatSignedDelta(lastDiff.tokensDelta)}
                 </bdi>
               </span>
+
+              <button
+                type="button"
+                onClick={onToggleDiff}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] transition-[background-color,border-color] duration-150 hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <ArrowLeftRight
+                  size={14}
+                  strokeWidth={1.5}
+                  className="text-[var(--text-secondary)]"
+                />
+                <span>{isShowingDiff ? "نمای ویرایش" : "مشاهده تغییرات"}</span>
+              </button>
             </>
           )}
         </div>

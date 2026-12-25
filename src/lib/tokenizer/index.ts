@@ -12,3 +12,11 @@ export function analyzeText(text: string): TextAnalysis {
 
 export { getTextStats, estimateTokens };
 export type { TextStats, TokenEstimate };
+
+export {
+  MODEL_PROFILES,
+  estimateTokensByModel,
+  type ModelId,
+  type ModelProfile,
+  type ModelTokenEstimate,
+} from "./models";

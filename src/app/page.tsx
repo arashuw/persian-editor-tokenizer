@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { normalizePersianText } from "@/lib/normalizer";
-import { analyzeText } from "@/lib/tokenizer";
-import { TopBar, type Theme } from "@/components/TopBar";
+import { analyzeText, estimateTokensByModel } from "@/lib/tokenizer";
+import {
+  getPersistedStateSnapshot,
+  getServerStateSnapshot,
+  subscribePersistedState,
+  updatePersistedState,
+} from "@/lib/storage";
+import { TopBar } from "@/components/TopBar";
 import {
   EditorPanel,
   type NormalizationDiff,
@@ -12,30 +18,31 @@ import {
   AnalysisSidebar,
   type ActiveNormalizeOptions,
 } from "@/components/AnalysisSidebar";
+import { ModelComparisonCard } from "@/components/ModelComparisonCard";
 
 const SAMPLE_TEXT = `سلام ،   اين يك متن نمونه براي بررسي ويراستار فارسي است.نسخه 2.5 اين ابزار مي تواند حروف عربي، كتاب ها و پسوندهاي بزرگ تر و سريع ترين را استاندارد كند.
 
 همچنين نشاني https://example.com/docs و ساعت 14:30 ساختار درست خود را حفظ مي كنند و تخمين توكن براي مدل هاي زباني مانند Gemini و GPT به صورت زنده محاسبه مي شود.`;
 
-const DEFAULT_OPTIONS: ActiveNormalizeOptions = {
-  characters: true,
-  digits: "fa",
-  zwnj: true,
-  spacing: true,
-};
-
 export default function HomePage() {
-  const [theme, setTheme] = useState<Theme>("light");
-  const [text, setText] = useState("");
+  const { theme, text, options } = useSyncExternalStore(
+    subscribePersistedState,
+    getPersistedStateSnapshot,
+    getServerStateSnapshot,
+  );
+
   const [previousText, setPreviousText] = useState<string | null>(null);
   const [lastDiff, setLastDiff] = useState<NormalizationDiff | null>(null);
+  const [showDiff, setShowDiff] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [options, setOptions] =
-    useState<ActiveNormalizeOptions>(DEFAULT_OPTIONS);
 
   const copyTimeoutRef = useRef<number | null>(null);
 
   const analysis = useMemo(() => analyzeText(text), [text]);
+  const modelEstimates = useMemo(
+    () => estimateTokensByModel(analysis),
+    [analysis],
+  );
 
   useEffect(() => {
     if (theme === "dark") {
@@ -54,14 +61,24 @@ export default function HomePage() {
   }, []);
 
   function handleToggleTheme() {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+    updatePersistedState((prev) => ({
+      ...prev,
+      theme: prev.theme === "dark" ? "light" : "dark",
+    }));
   }
 
   function handleTextChange(nextValue: string) {
-    setText(nextValue);
+    updatePersistedState((prev) => ({ ...prev, text: nextValue }));
     if (lastDiff !== null) {
       setLastDiff(null);
     }
+    if (showDiff) {
+      setShowDiff(false);
+    }
+  }
+
+  function handleChangeOptions(nextOptions: ActiveNormalizeOptions) {
+    updatePersistedState((prev) => ({ ...prev, options: nextOptions }));
   }
 
   function handleNormalize() {
@@ -75,20 +92,18 @@ export default function HomePage() {
     if (changed) {
       const after = analyzeText(normalized);
       setPreviousText(text);
-      setText(normalized);
+      updatePersistedState((prev) => ({ ...prev, text: normalized }));
       setLastDiff({
         changed: true,
+        beforeText: text,
+        afterText: normalized,
         charactersDelta: after.characters - analysis.characters,
         zwnjDelta: after.zwnjCount - analysis.zwnjCount,
         tokensDelta: after.estimatedTokens - analysis.estimatedTokens,
       });
     } else {
-      setLastDiff({
-        changed: false,
-        charactersDelta: 0,
-        zwnjDelta: 0,
-        tokensDelta: 0,
-      });
+      setLastDiff({ changed: false });
+      setShowDiff(false);
     }
   }
 
@@ -97,9 +112,10 @@ export default function HomePage() {
       return;
     }
 
-    setText(previousText);
+    updatePersistedState((prev) => ({ ...prev, text: previousText }));
     setPreviousText(null);
     setLastDiff(null);
+    setShowDiff(false);
   }
 
   async function handleCopy() {
@@ -127,8 +143,9 @@ export default function HomePage() {
     if (text.length > 0 && text !== SAMPLE_TEXT) {
       setPreviousText(text);
     }
-    setText(SAMPLE_TEXT);
+    updatePersistedState((prev) => ({ ...prev, text: SAMPLE_TEXT }));
     setLastDiff(null);
+    setShowDiff(false);
   }
 
   function handleClear() {
@@ -137,15 +154,16 @@ export default function HomePage() {
     }
 
     setPreviousText(text);
-    setText("");
+    updatePersistedState((prev) => ({ ...prev, text: "" }));
     setLastDiff(null);
+    setShowDiff(false);
   }
 
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar theme={theme} onToggleTheme={handleToggleTheme} />
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-360 flex-1 px-4 py-6 sm:px-6">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
           <EditorPanel
             text={text}
@@ -158,14 +176,19 @@ export default function HomePage() {
             onInsertSample={handleInsertSample}
             onClear={handleClear}
             lastDiff={lastDiff}
+            showDiff={showDiff}
+            onToggleDiff={() => setShowDiff((prev) => !prev)}
             zwnjCount={analysis.zwnjCount}
           />
 
-          <AnalysisSidebar
-            analysis={analysis}
-            options={options}
-            onChangeOptions={setOptions}
-          />
+          <div className="flex flex-col gap-6">
+            <AnalysisSidebar
+              analysis={analysis}
+              options={options}
+              onChangeOptions={handleChangeOptions}
+            />
+            <ModelComparisonCard estimates={modelEstimates} />
+          </div>
         </div>
       </main>
     </div>

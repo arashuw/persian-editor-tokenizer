@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Persian Editor & Token Counter
 
-## Getting Started
+A client-side, RTL-first Persian text normalization workspace and LLM token estimator built with Next.js, TypeScript, and Tailwind CSS. Designed for fast static delivery with zero backend dependencies—all text processing happens locally in the browser.
 
-First, run the development server:
+**Live Demo:** :  https://persian-editor-tokenizer.arashafshar71382.workers.dev/
 
-```bash
+---
+
+## Key Features
+
+- **Configurable Persian Normalization Pipeline**
+  - Converts Arabic `ي` / `ك` to standard Persian `ی` / `ک`.
+  - Unifies Persian, Arabic, and English digits (`fa`, `en`, or unchanged).
+  - Applies Unicode-aware ZWNJ (نیم‌فاصله) rules for prefixes (`می` / `نمی`) and suffixes (`ها`, `تر` / `ترین`) while cleaning stray or duplicate ZWNJs.
+  - Normalizes whitespace and punctuation spacing without breaking URLs, decimal numbers, or timestamps.
+- **Word-Level Persian Diff View**
+  - Highlights exact before/after changes using semantic `<del>` and `<ins>` elements.
+  - Tokenizes by words, punctuation, and whitespace before running LCS so connected Persian letters are never split mid-word.
+- **Live Text Analytics & Multi-Model Token Comparison**
+  - Zero-dependency $O(n)$ token estimation tailored for Persian, Latin, and multi-byte Unicode/emoji text.
+  - Side-by-side token and context-window usage comparison across **Gemini**, **GPT-4o**, and **Claude**.
+- **Hydration-Safe Persistence & RTL Workspace**
+  - Persists theme, editor text, and normalization preferences in `localStorage` via React 19 `useSyncExternalStore` with field-by-field validation and cross-tab sync.
+  - Light/dark graphite design system, `Vazirmatn` typography, `tabular-nums`, one-click undo/copy, and `Ctrl+Enter` quick normalization.
+
+---
+
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router, `output: "export"`) & React 19
+- **Language:** TypeScript 5
+- **Styling:** Tailwind CSS 4 (`@tailwindcss/turbopack`) & `lucide-react`
+- **Testing:** Vitest 5 (46 unit & integration tests across 11 test suites)
+- **Hosting:** Cloudflare Workers (Static Assets)
+
+---
+
+## Architecture
+
+Pure business logic lives strictly in `src/lib/` (`.ts` modules with zero React dependencies), cleanly separated from UI components in `src/components/` and orchestration in `src/app/`:
+
+```text
+src/
+├── app/
+│   ├── globals.css          # Light/dark design tokens & RTL typography defaults
+│   ├── icon.svg             # Custom SVG favicon
+│   ├── layout.tsx           # RTL root layout, Vazirmatn font, SEO & Open Graph metadata
+│   └── page.tsx             # Client workspace wiring engines, storage, and UI panels
+├── components/
+│   ├── TopBar.tsx           # Brand header & theme switcher
+│   ├── EditorPanel.tsx      # Textarea, toolbar, status deltas, and inline Diff View
+│   ├── AnalysisSidebar.tsx  # Live stats, token counter, and normalization rule controls
+│   └── ModelComparisonCard.tsx # Multi-model token & context-window comparison
+└── lib/
+    ├── normalizer/          # characters → digits → zwnj → spacing pipeline (+ tests)
+    ├── tokenizer/           # Persian-aware stats, token estimator, model profiles (+ tests)
+    ├── diff.ts              # Prefix/suffix-trimmed LCS diff engine with safety cap (+ tests)
+    └── storage.ts           # Versioned localStorage store with runtime type guards (+ tests)
+
+Engineering Highlights
+
+Zero-Dependency Static Bundle: Avoids multi-megabyte WASM tokenizer dictionaries so the entire app loads rapidly as static assets while still modeling Persian-vs-Latin tokenization efficiency accurately.
+
+ReDoS-Safe & Unicode-Safe Processing: Uses explicit Unicode ranges, linear regex patterns, and for...of code-point iteration so multi-byte characters and emojis are handled cleanly.Defensive Client Storage: Treats localStorage payloads as untrusted unknown data, falling back field-by-field on malformed or outdated values without hydration mismatches.
+
+Bounded Diff Performance: Trims common prefixes/suffixes in $O(n)$ and guards the Int32Array LCS table against pathological inputs so large pastes never freeze the UI.
+########
+
+LOCAL DEVELOPMENT
+
+# Install dependencies
+npm install
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+# Run unit & integration test suite
+npm run test:run
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+# Run linter
+npm run lint
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# Build static production bundle (./out)
+npm run build
