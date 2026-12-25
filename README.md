@@ -1,8 +1,11 @@
+
+🌐 **Language:** English | [فارسی](./README.fa.md)
+
 # Persian Editor & Token Counter
 
 A client-side, RTL-first Persian text normalization workspace and LLM token estimator built with Next.js, TypeScript, and Tailwind CSS. Designed for fast static delivery with zero backend dependencies—all text processing happens locally in the browser.
 
-**Live Demo:** :  https://persian-editor-tokenizer.arashafshar71382.workers.dev/
+**Live Demo:** [persian-editor-tokenizer.arashafshar71382.workers.dev](https://persian-editor-tokenizer.arashafshar71382.workers.dev/)
 
 ---
 
@@ -17,7 +20,7 @@ A client-side, RTL-first Persian text normalization workspace and LLM token esti
   - Highlights exact before/after changes using semantic `<del>` and `<ins>` elements.
   - Tokenizes by words, punctuation, and whitespace before running LCS so connected Persian letters are never split mid-word.
 - **Live Text Analytics & Multi-Model Token Comparison**
-  - Zero-dependency $O(n)$ token estimation tailored for Persian, Latin, and multi-byte Unicode/emoji text.
+  - Zero-dependency `O(n)` token estimation tailored for Persian, Latin, and multi-byte Unicode/emoji text.
   - Side-by-side token and context-window usage comparison across **Gemini**, **GPT-4o**, and **Claude**.
 - **Hydration-Safe Persistence & RTL Workspace**
   - Persists theme, editor text, and normalization preferences in `localStorage` via React 19 `useSyncExternalStore` with field-by-field validation and cross-tab sync.
@@ -56,18 +59,22 @@ src/
     ├── tokenizer/           # Persian-aware stats, token estimator, model profiles (+ tests)
     ├── diff.ts              # Prefix/suffix-trimmed LCS diff engine with safety cap (+ tests)
     └── storage.ts           # Versioned localStorage store with runtime type guards (+ tests)
+```
 
-Engineering Highlights
+---
 
-Zero-Dependency Static Bundle: Avoids multi-megabyte WASM tokenizer dictionaries so the entire app loads rapidly as static assets while still modeling Persian-vs-Latin tokenization efficiency accurately.
+## Engineering Highlights
 
-ReDoS-Safe & Unicode-Safe Processing: Uses explicit Unicode ranges, linear regex patterns, and for...of code-point iteration so multi-byte characters and emojis are handled cleanly.Defensive Client Storage: Treats localStorage payloads as untrusted unknown data, falling back field-by-field on malformed or outdated values without hydration mismatches.
+- **Zero-Dependency Static Bundle:** Avoids multi-megabyte WASM tokenizer dictionaries so the entire app loads rapidly as static assets while still modeling Persian-vs-Latin tokenization efficiency accurately.
+- **ReDoS-Safe & Unicode-Safe Processing:** Uses explicit Unicode ranges, linear regex patterns, and `for...of` code-point iteration so multi-byte characters and emojis are handled cleanly.
+- **Defensive Client Storage:** Treats `localStorage` payloads as untrusted `unknown` data, falling back field-by-field on malformed or outdated values without hydration mismatches.
+- **Bounded Diff Performance:** Trims common prefixes/suffixes in `O(n)` and guards the `Int32Array` LCS table against pathological inputs so large pastes never freeze the UI.
 
-Bounded Diff Performance: Trims common prefixes/suffixes in $O(n)$ and guards the Int32Array LCS table against pathological inputs so large pastes never freeze the UI.
-########
+---
 
-LOCAL DEVELOPMENT
+## Local Development
 
+```bash
 # Install dependencies
 npm install
 
@@ -82,3 +89,10 @@ npm run lint
 
 # Build static production bundle (./out)
 npm run build
+```
+
+---
+
+## License
+
+MIT
