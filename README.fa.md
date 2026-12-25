@@ -153,4 +153,3 @@ npx tsx scripts/benchmark.ts
 این پروژه تحت مجوز **MIT** منتشر شده است.
 
 </div>
-````[cite: 3, 4]
