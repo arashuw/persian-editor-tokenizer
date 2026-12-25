@@ -5,6 +5,8 @@
 A client-side, RTL-first Persian text normalization workspace and LLM token estimator built with Next.js, TypeScript, and Tailwind CSS. Designed for fast static delivery with zero backend dependencies—all text processing and file reading happen locally in the browser.
 
 **Live Demo:** [persian-editor-tokenizer.arashafshar71382.workers.dev](https://persian-editor-tokenizer.arashafshar71382.workers.dev/)
+![Persian Editor & Token Counter Preview 1](./docs/preview1.png)
+![Persian Editor & Token Counter Preview 2](./docs/preview2.png)
 
 ---
 
