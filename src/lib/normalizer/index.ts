@@ -25,6 +25,14 @@ const PROTECTED_ENTITY_PATTERN =
 const MASK_PREFIX = "\uE000";
 const MASK_SUFFIX = "\uE001";
 
+function encodeIndexToken(index: number): string {
+  return index
+    .toString(10)
+    .split("")
+    .map((digit) => String.fromCharCode(97 + Number(digit)))
+    .join("");
+}
+
 function maskProtectedEntities(text: string): {
   maskedText: string;
   restore: (normalizedText: string) => string;
@@ -34,7 +42,7 @@ function maskProtectedEntities(text: string): {
   const maskedText = text.replace(PROTECTED_ENTITY_PATTERN, (match) => {
     const index = placeholders.length;
     placeholders.push(match);
-    return `${MASK_PREFIX}${index}${MASK_SUFFIX}`;
+    return `${MASK_PREFIX}${encodeIndexToken(index)}${MASK_SUFFIX}`;
   });
 
   if (placeholders.length === 0) {
@@ -49,7 +57,7 @@ function maskProtectedEntities(text: string): {
     restore: (normalizedText: string) => {
       let restored = normalizedText;
       for (let i = 0; i < placeholders.length; i++) {
-        const placeholder = `${MASK_PREFIX}${i}${MASK_SUFFIX}`;
+        const placeholder = `${MASK_PREFIX}${encodeIndexToken(i)}${MASK_SUFFIX}`;
         restored = restored.split(placeholder).join(placeholders[i]);
       }
       return restored;

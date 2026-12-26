@@ -2,13 +2,13 @@ const ZWNJ = "\u200C";
 const PERSIAN_LETTER = "\\u0600-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFF";
 
 const DUPLICATE_ZWNJ_REGEX = new RegExp(`${ZWNJ}{2,}`, "g");
+const ZWNJ_ADJACENT_TO_SPACE_REGEX = new RegExp(
+  `(?:[ \\t]+${ZWNJ}+|${ZWNJ}+[ \\t]+)`,
+  "g",
+);
 const LEADING_TRAILING_ZWNJ_REGEX = new RegExp(
   `(^|[^${PERSIAN_LETTER}])${ZWNJ}+|${ZWNJ}+(?=$|[^${PERSIAN_LETTER}])`,
   "gu",
-);
-const ZWNJ_AROUND_WHITESPACE_REGEX = new RegExp(
-  `[ \\t]*${ZWNJ}+[ \\t]*`,
-  "g",
 );
 
 const MI_PREFIX_REGEX = new RegExp(
@@ -69,7 +69,7 @@ export function normalizeZwnj(text: string): string {
   }
 
   let result = text.replace(DUPLICATE_ZWNJ_REGEX, ZWNJ);
-  result = result.replace(ZWNJ_AROUND_WHITESPACE_REGEX, ZWNJ);
+  result = result.replace(ZWNJ_ADJACENT_TO_SPACE_REGEX, " ");
   result = result.replace(LEADING_TRAILING_ZWNJ_REGEX, "$1");
 
   result = result.replace(
