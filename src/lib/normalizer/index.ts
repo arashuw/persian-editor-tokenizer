@@ -20,7 +20,7 @@ export const DEFAULT_NORMALIZE_OPTIONS: Required<NormalizeOptions> = {
 };
 
 const PROTECTED_ENTITY_PATTERN =
-  /(?:https?:\/\/|www\.)[^\s،؛؟!()«»"[\]{}]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b[A-Za-z0-9_-]+\.(?:pdf|docx?|xlsx?|pptx?|txt|md|csv|json|xml|zip|tar|gz|png|jpe?g|svg|webp|mp4|mp3|ts|tsx|js|jsx|py|html|css)\b/gi;
+  /(?:https?:\/\/|www\.)[^\s،؛؟!()«»"[\]{}]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com|org|net|io|ir|dev|co|ai|app|gov|edu|me|info)(?:\/[^\s،؛؟!()«»"[\]{}]*)?|\b[A-Za-z0-9_-]+\.(?:pdf|docx?|xlsx?|pptx?|txt|md|csv|json|xml|zip|tar|gz|png|jpe?g|svg|webp|mp4|mp3|ts|tsx|js|jsx|py|html|css)\b/gi;
 
 const MASK_PREFIX = "\uE000";
 const MASK_SUFFIX = "\uE001";
@@ -75,7 +75,10 @@ export function normalizePersianText(
 
   const resolved: Required<NormalizeOptions> = {
     characters: options.characters ?? DEFAULT_NORMALIZE_OPTIONS.characters,
-    digits: options.digits !== undefined ? options.digits : DEFAULT_NORMALIZE_OPTIONS.digits,
+    digits:
+      options.digits !== undefined
+        ? options.digits
+        : DEFAULT_NORMALIZE_OPTIONS.digits,
     zwnj: options.zwnj ?? DEFAULT_NORMALIZE_OPTIONS.zwnj,
     spacing: options.spacing ?? DEFAULT_NORMALIZE_OPTIONS.spacing,
   };

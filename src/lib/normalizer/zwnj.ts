@@ -1,5 +1,6 @@
 const ZWNJ = "\u200C";
-const PERSIAN_LETTER = "\\u0600-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFF";
+const PERSIAN_LETTER =
+  "\\u0621-\\u063A\\u0641-\\u064A\\u067E\\u0686\\u0698\\u06A9\\u06AF\\u06C0\\u06CC";
 
 const DUPLICATE_ZWNJ_REGEX = new RegExp(`${ZWNJ}{2,}`, "g");
 const ZWNJ_ADJACENT_TO_SPACE_REGEX = new RegExp(
@@ -28,6 +29,7 @@ const TAR_SUFFIX_REGEX = new RegExp(
 
 const MI_NO_ZWNJ_NEXT_WORDS = new Set([
   "ناب",
+  "سرخ",
   "خالص",
   "کهنه",
   "انگور",

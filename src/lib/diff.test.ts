@@ -68,4 +68,15 @@ describe("computeTextDiff", () => {
 
     expect(equalLength).toBeGreaterThan(middleParagraph.length);
   });
+  it("متن بلند تک‌خطی بدون علامت پایان جمله را هم کامل حذف و اضافه نمی‌کند", () => {
+    const before = Array.from({ length: 120 }, (_, i) => `كلمه${i} تست ساده`).join(" ");
+    const after = Array.from({ length: 120 }, (_, i) => `کلمه${i} تست ساده`).join(" ");
+    const segments = computeTextDiff(before, after);
+
+    const equalLength = segments
+      .filter((s) => s.kind === "equal")
+      .reduce((sum, s) => sum + s.value.length, 0);
+
+    expect(equalLength).toBeGreaterThan(before.length * 0.5);
+  });
 });

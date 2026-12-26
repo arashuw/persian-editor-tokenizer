@@ -10,6 +10,7 @@ const LINE_SPLIT_REGEX = /[^\n]*\n|[^\n]+/g;
 const SENTENCE_SPLIT_REGEX = /[^.!?؟؛\n]+[.!?؟؛\n]*|[.!?؟؛\n]+/g;
 
 const MAX_LCS_CELLS = 250_000;
+const CHUNK_TOKEN_SIZE = 200;
 
 function tokenizeForDiff(text: string): string[] {
   if (text.length === 0) {
@@ -144,7 +145,7 @@ function diffTokenArrays(tokensA: string[], tokensB: string[]): DiffSegment[] {
   }
 
   segments.push(
-    ...computeLcsDiff(tokensA.slice(start, endA), tokensB.slice(start, endB))
+    ...computeLcsDiff(tokensA.slice(start, endA), tokensB.slice(start, endB)),
   );
 
   if (endA < tokensA.length) {
@@ -157,9 +158,25 @@ function diffTokenArrays(tokensA: string[], tokensB: string[]): DiffSegment[] {
   return segments;
 }
 
+function diffTokenChunks(tokensA: string[], tokensB: string[]): DiffSegment[] {
+  const segments: DiffSegment[] = [];
+  let offsetA = 0;
+  let offsetB = 0;
+
+  while (offsetA < tokensA.length || offsetB < tokensB.length) {
+    const chunkA = tokensA.slice(offsetA, offsetA + CHUNK_TOKEN_SIZE);
+    const chunkB = tokensB.slice(offsetB, offsetB + CHUNK_TOKEN_SIZE);
+    segments.push(...diffTokenArrays(chunkA, chunkB));
+    offsetA += CHUNK_TOKEN_SIZE;
+    offsetB += CHUNK_TOKEN_SIZE;
+  }
+
+  return segments;
+}
+
 function refineChangedHunks(
   coarseSegments: DiffSegment[],
-  refineFn: (removedText: string, addedText: string) => DiffSegment[]
+  refineFn: (removedText: string, addedText: string) => DiffSegment[],
 ): DiffSegment[] {
   const result: DiffSegment[] = [];
   let removedBuf = "";
@@ -192,19 +209,23 @@ function refineChangedHunks(
   return result;
 }
 
-function diffSentencePairs(removedText: string, addedText: string): DiffSegment[] {
+function diffSentencePairs(
+  removedText: string,
+  addedText: string,
+): DiffSegment[] {
   const removedSentences = splitSentences(removedText);
   const addedSentences = splitSentences(addedText);
   const pairCount = Math.min(removedSentences.length, addedSentences.length);
   const segments: DiffSegment[] = [];
 
   for (let i = 0; i < pairCount; i++) {
-    segments.push(
-      ...diffTokenArrays(
-        tokenizeForDiff(removedSentences[i]),
-        tokenizeForDiff(addedSentences[i])
-      )
-    );
+    const remTokens = tokenizeForDiff(removedSentences[i]);
+    const addTokens = tokenizeForDiff(addedSentences[i]);
+    if (remTokens.length * addTokens.length <= MAX_LCS_CELLS) {
+      segments.push(...diffTokenArrays(remTokens, addTokens));
+    } else {
+      segments.push(...diffTokenChunks(remTokens, addTokens));
+    }
   }
 
   if (removedSentences.length > pairCount) {
@@ -253,7 +274,7 @@ function computeWordDiff(before: string, after: string): DiffSegment[] {
     });
   }
 
-  return diffTokenArrays(tokensA, tokensB);
+  return diffTokenChunks(tokensA, tokensB);
 }
 
 export function computeTextDiff(before: string, after: string): DiffSegment[] {

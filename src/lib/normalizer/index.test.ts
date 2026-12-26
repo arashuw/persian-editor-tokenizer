@@ -35,9 +35,8 @@ describe("normalizePersianText", () => {
       normalizePersianText("كتاب   2026", { characters: false, digits: false })
     ).toBe("كتاب 2026");
   });
-});
-describe("normalizePersianText", () => {
-  // ... تست‌های قبلی خودت همین‌جا هستند ...
+
+
 
   it("preserves URLs and email addresses during full normalization", () => {
     const input =
@@ -47,4 +46,13 @@ describe("normalizePersianText", () => {
     expect(output).toContain("https://example.com/api/v2");
     expect(output).toContain("ali2024@gmail.com");
   });
-}); // <--- دقیقاً قبل از این خط
+  it("preserves bare domains, www links, and filenames during full normalization", () => {
+    const input =
+      "به example.com/page2 یا www.example.com/v2 بروید و report2.pdf را ببینید.";
+    const output = normalizePersianText(input, { digits: "fa" });
+
+    expect(output).toContain("example.com/page2");
+    expect(output).toContain("www.example.com/v2");
+    expect(output).toContain("report2.pdf");
+  });
+}); 
