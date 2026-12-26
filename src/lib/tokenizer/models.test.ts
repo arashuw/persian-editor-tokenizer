@@ -20,17 +20,17 @@ describe("estimateTokensByModel", () => {
     }
   });
 
-  it("shows o200k_base (GPT-4o) is more token-efficient for Persian than cl100k_base (GPT-4)", () => {
+  it("shows o200k_base (GPT-4o / o3) is more token-efficient for Persian than cl100k_base (GPT-4 Turbo)", () => {
     const persianSample =
       "هوش مصنوعی و پردازش زبان طبیعی فارسی در مدل‌های زبانی بزرگ پیشرفت چشمگیری داشته است.";
     const results = estimateTokensByModel(persianSample);
 
     const gpt4o = results.find((m) => m.id === "gpt-4o");
-    const gpt4 = results.find((m) => m.id === "gpt-4");
+    const gpt4Turbo = results.find((m) => m.id === "gpt-4-turbo");
 
     expect(gpt4o).toBeDefined();
-    expect(gpt4).toBeDefined();
-    expect(gpt4o!.estimatedTokens).toBeLessThan(gpt4!.estimatedTokens);
+    expect(gpt4Turbo).toBeDefined();
+    expect(gpt4o!.estimatedTokens).toBeLessThan(gpt4Turbo!.estimatedTokens);
   });
 
   it("calculates valid context usage percentages bounded between 0 and 100", () => {

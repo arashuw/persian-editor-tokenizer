@@ -74,7 +74,7 @@ let totalCl100kBefore = 0;
 let totalCl100kAfter = 0;
 
 console.log(
-  "| # | دسته‌بندی | `o200k_base` (قبل ← بعد) | تغییر `o200k` | `cl100k_base` (قبل ← بعد) | تغییر `cl100k` |"
+  "| # | دسته‌بندی | `o200k_base` (قبل ← بعد) | تغییر `o200k` | `cl100k_base` (قبل ← بعد) | تغییر `cl100k` |",
 );
 console.log("|---:|---|---:|---:|---:|---:|");
 
@@ -92,10 +92,10 @@ for (const sample of SAMPLES) {
   totalCl100kAfter += cAfter;
 
   console.log(
-    `| ${sample.id} | ${sample.category} | ${oBefore} → ${oAfter} | ${formatDelta(oBefore, oAfter)} | ${cBefore} → ${cAfter} | ${formatDelta(cBefore, cAfter)} |`
+    `| ${sample.id} | ${sample.category} | ${oBefore} → ${oAfter} | ${formatDelta(oBefore, oAfter)} | ${cBefore} → ${cAfter} | ${formatDelta(cBefore, cAfter)} |`,
   );
 }
 
 console.log(
-  `| **مجموع** | **۱۰ نمونه واقعی** | **${totalO200kBefore} → ${totalO200kAfter}** | **${formatDelta(totalO200kBefore, totalO200kAfter)}** | **${totalCl100kBefore} → ${totalCl100kAfter}** | **${formatDelta(totalCl100kBefore, totalCl100kAfter)}** |`
+  `| **مجموع** | **۱۰ نمونه‌ی آزمایشی** | **${totalO200kBefore} → ${totalO200kAfter}** | **${formatDelta(totalO200kBefore, totalO200kAfter)}** | **${totalCl100kBefore} → ${totalCl100kAfter}** | **${formatDelta(totalCl100kBefore, totalCl100kAfter)}** |`,
 );

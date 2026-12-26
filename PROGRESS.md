@@ -2,7 +2,7 @@
 
 ## Day 1 — Project Skeleton & Live Deployment (Completed)
 
-### Completed Tasks
+### Tasks Completed
 
 - Created Next.js project with TypeScript, Tailwind CSS, ESLint, App Router, and `src/` directory.
 - Enabled static export (`output: "export"` and `images: { unoptimized: true }`) in `next.config.ts`.
@@ -105,20 +105,18 @@
 ### Completed Tasks
 
 - **Phase 1 — Normalizer Hardening & Undo State Fix:**
-  - Implemented a ReDoS-safe **Mask & Restore** pipeline in `src/lib/normalizer/index.ts` using Unicode Private Use placeholders to protect URLs and email addresses from digit conversion and punctuation spacing.
-  - Upgraded `src/lib/normalizer/zwnj.ts` with curated `Set` exception lists for Persian homographs (`می` as noun/wine and `تر` as adjective/wet + idioms like `تر و تازه`) while preserving comparative adjectives (`بزرگ‌تر و سریع‌ترین`).
+  - Implemented a ReDoS-safe **Mask & Restore** pipeline in `src/lib/normalizer/index.ts` using Unicode Private Use placeholders to protect `http(s)://` and `www.` URLs, email addresses, and file names (e.g., `report2.pdf`) from digit conversion and punctuation spacing.
+  - Upgraded `src/lib/normalizer/zwnj.ts` with curated `Set` exception lists for Persian homographs (`می` as noun/wine and `تر` as adjective/wet + idioms like `تر و تازه`) while allowing comparative forms like `سرد تر و خشک تر` (`سرد‌تر و خشک‌تر`).
   - Fixed Undo state handling so manual edits clear stale undo snapshots cleanly.
 - **Phase 2 — Multi-Level Diff Engine (`src/lib/diff.ts`):**
-  - Overhauled `computeTextDiff` into a three-tier hierarchical engine (**Line → Sentence → Word**) so long multi-hundred-word documents no longer collapse into full-text replacements when exceeding `MAX_LCS_CELLS`.
-  - Added a ~400-word regression test in `src/lib/diff.test.ts`.
+  - Overhauled `computeTextDiff` into a three-tier hierarchical engine (**Line → Sentence → Word**) with sentence-pair alignment (`diffSentencePairs`) on large changed hunks so long single-line or multi-line texts do not collapse into full-text replacements when exceeding `MAX_LCS_CELLS`.
 - **Phase 3 — Exact Offline BPE Tokenization (`gpt-tokenizer`):**
-  - Replaced heuristic character-weight estimation with pure-JS `gpt-tokenizer` (`o200k_base` and `cl100k_base`), keeping full compatibility with Next.js static export (`output: "export"`) and zero WASM overhead.
-  - Unified `src/lib/tokenizer/estimate.ts`, `src/lib/tokenizer/models.ts`, `AnalysisSidebar.tsx`, and `ModelComparisonCard.tsx` to display exact OpenAI BPE counts (`GPT-4o / o3` vs. `GPT-4 / 3.5`).
-  - Updated tokenizer unit tests, reaching **56 passing tests across 12 test suites**.
-- **Phase 4 — Token Benchmark & Documentation:**
-  - Created `scripts/benchmark.ts` to measure the real-world impact of Persian normalization across 10 diverse samples: **-6.9% fewer tokens on `o200k_base`** (up to -23.3% on messy text) and **+2.9% on legacy `cl100k_base`** (with `o200k_base` ~55% more efficient overall on Persian).
-  - Updated `README.md`, `README.fa.md`, and `PROGRESS.md` with full architectural notes and reproducible benchmark tables.
+  - Replaced heuristic estimation with pure-JS `gpt-tokenizer` (`o200k_base` for `GPT-4o / o3` and `cl100k_base` for `GPT-4 Turbo` with 128K context window), compatible with Next.js static export (`output: "export"`).
+  - Updated `src/lib/tokenizer/estimate.ts`, `src/lib/tokenizer/models.ts`, `AnalysisSidebar.tsx`, and `ModelComparisonCard.tsx`.
+- **Phase 4 — Synthetic Benchmark & Documentation:**
+  - Created `scripts/benchmark.ts` and evaluated 10 synthetic samples: **-6.9% on `o200k_base`** (and **~4.7%** excluding sample #1's 10-token outlier) vs. **+2.9% on `cl100k_base`**.
+  - Updated `README.md`, `README.fa.md`, and `PROGRESS.md` accurately and transparently.
 
 ### Project Status
 
-- **v1.1 Complete & Verified:** All 56 Vitest unit/integration tests pass, static build (`npm run build`) is clean, and bilingual documentation with reproducible benchmark data is ready for GitHub and Cloudflare deployment.
+- **v1.1 Ready:** Core engines, tests, static build, and bilingual documentation are updated and ready for commit and deployment.

@@ -13,20 +13,20 @@ A client-side, RTL-first Persian text normalization workspace, multi-level diff 
 ## Key Features
 
 - **Configurable Persian Normalization Pipeline (with Mask & Restore)**
-  - Protects URLs and email addresses via a ReDoS-safe **Mask & Restore** pass using Unicode Private Use markers before normalization, preventing digit conversion or punctuation spacing from corrupting links and emails.
+  - Protects URLs (`http(s)://` and `www.`), email addresses, and common file names (such as `report2.pdf`) via a ReDoS-safe **Mask & Restore** pass using Unicode Private Use markers before normalization, preventing digit conversion or punctuation spacing from altering them.
   - Converts Arabic `ي` / `ك` to standard Persian `ی` / `ک`.
   - Unifies Persian, Arabic, and English digits (`fa`, `en`, or unchanged).
-  - Applies Unicode-aware ZWNJ (نیم‌فاصله) rules for prefixes (`می` / `نمی`) and suffixes (`ها`, `تر` / `ترین`) with dedicated exception lists for homographs (e.g., *جام می ناب*, *لباس تر*, *تر و تازه*) while cleaning stray or duplicate ZWNJs.
+  - Applies Unicode-aware ZWNJ (نیم‌فاصله) rules for prefixes (`می` / `نمی`) and suffixes (`ها`, `تر` / `ترین`) with dedicated exception lists for homographs (e.g., *جام می ناب*, *لباس تر*, *تر و تازه*) while still applying ZWNJ to comparative forms such as *سرد تر و خشک تر* (`سرد‌تر و خشک‌تر`) and cleaning stray or duplicate ZWNJs.
   - Normalizes whitespace and punctuation spacing without breaking decimal numbers or timestamps.
 - **Multi-Level Persian Diff View (Line → Sentence → Word)**
   - Highlights exact before/after changes using semantic `<del>` and `<ins>` elements.
-  - Uses a three-tier hierarchical diff engine (Line → Sentence → Word) so long multi-hundred-word documents never collapse into full-text replacements, while preserving connected Persian letterforms.
+  - Uses a three-tier hierarchical diff engine (Line → Sentence → Word, including sentence-pair alignment on long single-line paragraphs) so multi-hundred-word texts never collapse into full-text replacements while preserving connected Persian letterforms.
 - **Local Text File Import (TXT / MD)**
   - Upload or **Drag & Drop** UTF-8 `.txt` and `.md` files (up to **3 MB**).
   - Automatic BOM stripping, line-ending normalization (`\r\n` → `\n`), and clear validation for unsupported formats, empty files, and size limits.
 - **Exact Offline BPE Token Counting & Model Comparison**
   - Powered by pure-JS `gpt-tokenizer` (zero WASM overhead, fully compatible with Next.js static export).
-  - Side-by-side exact token counts and context-window usage across OpenAI's official **`o200k_base`** (GPT-4o / o3) and **`cl100k_base`** (GPT-4 / 3.5) encodings.
+  - Side-by-side exact token counts and context-window usage across OpenAI's official **`o200k_base`** (`GPT-4o / o3`) and **`cl100k_base`** (`GPT-4 Turbo`) encodings.
 - **Hydration-Safe Persistence & RTL Workspace**
   - Persists theme, editor text, and normalization preferences in `localStorage` via React 19 `useSyncExternalStore` with field-by-field validation and cross-tab sync.
   - Built-in **100,000-character storage guard**: oversized texts remain fully editable and analyzable in memory without slowing down the UI or throwing `QuotaExceededError`.
@@ -36,7 +36,7 @@ A client-side, RTL-first Persian text normalization workspace, multi-level diff 
 
 ## Normalization Impact Benchmark
 
-To measure the real-world impact of Persian text normalization on LLM token consumption, 10 diverse Persian samples (tech news, docs with URLs/emails, social posts, academic text, formal emails, literary text with exceptions, etc.) were benchmarked against OpenAI's official `o200k_base` and `cl100k_base` encodings:
+To measure the impact of Persian text normalization on LLM token consumption, 10 synthetic test samples across diverse categories (tech news, docs with links/files, social posts, academic text, formal emails, literary text with exceptions, etc.) were benchmarked against OpenAI's official `o200k_base` and `cl100k_base` encodings:
 
 | # | Category | `o200k_base` (Before → After) | `o200k` Delta | `cl100k_base` (Before → After) | `cl100k` Delta |
 |---:|---|---:|---:|---:|---:|
@@ -50,11 +50,12 @@ To measure the real-world impact of Persian text normalization on LLM token cons
 | 8 | Literary (with Exceptions) | 33 → 31 | -2 (-6.1%) | 59 → 56 | -3 (-5.1%) |
 | 9 | Support Message | 35 → 34 | -1 (-2.9%) | 72 → 79 | +7 (+9.7%) |
 | 10 | AI Prompt | 37 → 37 | 0 (0.0%) | 70 → 70 | 0 (0.0%) |
-| **Total** | **10 Real Samples** | **361 → 336** | **-25 (-6.9%)** | **732 → 753** | **+21 (+2.9%)** |
+| **Total** | **10 Synthetic Samples** | **361 → 336** | **-25 (-6.9%)** | **732 → 753** | **+21 (+2.9%)** |
 
 ### Key Findings
-- **6.9% fewer tokens on modern models (`o200k_base`):** Standardizing Arabic characters (`ي`/`ك`) and spacing reduces token consumption by **6.9% on average** (and up to **23.3%** on messy text).
-- **Tokenizer generation trade-off:** On legacy `cl100k_base`, Persian vocabulary coverage is much smaller, so inserting ZWNJ (`\u200C`) and Persian digits slightly increases token count (**+2.9%**). Overall, `o200k_base` is **~55% more token-efficient** than `cl100k_base` on normalized Persian text (336 vs. 753 tokens).
+- **6.9% fewer tokens on `o200k_base`:** Standardizing Arabic characters (`ي`/`ك`) and spacing reduces token consumption by **6.9% across all 10 synthetic samples** (and up to **23.3%** on sample #1).
+- **Outlier sensitivity:** Sample #1 (heaviest in Arabic characters) accounts for 10 of the 25 saved tokens; excluding it, the average reduction across the remaining samples is **~4.7%**.
+- **Tokenizer generation trade-off:** On `cl100k_base`, Persian vocabulary coverage is narrower, so inserting ZWNJ (`\u200C`) and Persian digits slightly increases token count (**+2.9%**). Overall, `o200k_base` is **~55% more token-efficient** than `cl100k_base` on normalized Persian text (336 vs. 753 tokens).
 
 ---
 
@@ -64,7 +65,7 @@ To measure the real-world impact of Persian text normalization on LLM token cons
 - **Language:** TypeScript 5
 - **Styling:** Tailwind CSS 4 (`@tailwindcss/turbopack`) & `lucide-react`
 - **Tokenization:** `gpt-tokenizer` (`o200k_base`, `cl100k_base`)
-- **Testing:** Vitest 5 (56 unit & integration tests across 12 test suites)
+- **Testing:** Vitest 5 (unit & integration suites)
 - **Hosting:** Cloudflare Workers (Static Assets)
 
 ---
@@ -99,9 +100,9 @@ scripts/
 
 ## Engineering Highlights
 
-- **Exact Pure-JS Tokenization in Static Export:** Uses `gpt-tokenizer` directly in the client bundle without WASM or backend API calls, keeping static deployment fast while delivering 100% accurate OpenAI BPE counts.
-- **Mask & Restore + Exception-Aware ZWNJ:** Isolates URLs and emails with Unicode Private Use placeholders before running normalization rules, and uses curated `Set` exception lists to avoid false-positive ZWNJ insertions on Persian homographs.
-- **Hierarchical Multi-Level Diff:** Eliminates unchanged lines and sentences before running `Int32Array` word-level LCS, keeping memory bounded (`MAX_LCS_CELLS = 250,000`) without collapsing long documents into full replacements.
+- **Exact Pure-JS Tokenization in Static Export:** Uses `gpt-tokenizer` directly in the client bundle without WASM or backend API calls, keeping static deployment fast while delivering exact OpenAI BPE counts.
+- **Mask & Restore + Exception-Aware ZWNJ:** Isolates URLs, `www.` domains, emails, and file names with Unicode Private Use placeholders before running normalization rules, and uses curated `Set` exception lists to handle homographs without blocking comparative adjectives.
+- **Hierarchical Multi-Level Diff:** Eliminates unchanged lines and sentences and aligns sentence pairs on long changed hunks before running `Int32Array` word-level LCS, keeping memory bounded (`MAX_LCS_CELLS = 250,000`) without collapsing long documents into full replacements.
 - **Defensive Client Storage:** Treats `localStorage` payloads as untrusted `unknown` data, falling back field-by-field on malformed or outdated values without hydration mismatches, and prevents redundant writes via a 100k-char guard.
 
 ---

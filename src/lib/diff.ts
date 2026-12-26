@@ -192,6 +192,38 @@ function refineChangedHunks(
   return result;
 }
 
+function diffSentencePairs(removedText: string, addedText: string): DiffSegment[] {
+  const removedSentences = splitSentences(removedText);
+  const addedSentences = splitSentences(addedText);
+  const pairCount = Math.min(removedSentences.length, addedSentences.length);
+  const segments: DiffSegment[] = [];
+
+  for (let i = 0; i < pairCount; i++) {
+    segments.push(
+      ...diffTokenArrays(
+        tokenizeForDiff(removedSentences[i]),
+        tokenizeForDiff(addedSentences[i])
+      )
+    );
+  }
+
+  if (removedSentences.length > pairCount) {
+    segments.push({
+      kind: "removed",
+      value: removedSentences.slice(pairCount).join(""),
+    });
+  }
+
+  if (addedSentences.length > pairCount) {
+    segments.push({
+      kind: "added",
+      value: addedSentences.slice(pairCount).join(""),
+    });
+  }
+
+  return segments;
+}
+
 function computeWordDiff(before: string, after: string): DiffSegment[] {
   if (before === after) {
     return before.length > 0 ? [{ kind: "equal", value: before }] : [];
@@ -200,20 +232,25 @@ function computeWordDiff(before: string, after: string): DiffSegment[] {
   const tokensA = tokenizeForDiff(before);
   const tokensB = tokenizeForDiff(after);
 
-  // اگر خود این بخش در سطح کلمه کوچک است، مستقیم LCS سطح کلمه اجرا شود
   if (tokensA.length * tokensB.length <= MAX_LCS_CELLS) {
     return diffTokenArrays(tokensA, tokensB);
   }
 
-  // برای پاراگراف‌های تک‌خطی بسیار بلند: ابتدا در سطح جمله تفکیک می‌کنیم
   const sentencesA = splitSentences(before);
   const sentencesB = splitSentences(after);
 
   if (sentencesA.length > 1 || sentencesB.length > 1) {
     const sentenceSegments = diffTokenArrays(sentencesA, sentencesB);
-    return refineChangedHunks(sentenceSegments, (removedText, addedText) =>
-      diffTokenArrays(tokenizeForDiff(removedText), tokenizeForDiff(addedText))
-    );
+    return refineChangedHunks(sentenceSegments, (removedText, addedText) => {
+      const remTokens = tokenizeForDiff(removedText);
+      const addTokens = tokenizeForDiff(addedText);
+
+      if (remTokens.length * addTokens.length <= MAX_LCS_CELLS) {
+        return diffTokenArrays(remTokens, addTokens);
+      }
+
+      return diffSentencePairs(removedText, addedText);
+    });
   }
 
   return diffTokenArrays(tokensA, tokensB);

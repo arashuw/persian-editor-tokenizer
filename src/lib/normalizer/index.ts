@@ -1,7 +1,9 @@
 import { normalizeCharacters } from "./characters";
 import { normalizeDigits, type DigitStyle } from "./digits";
-import { normalizeZwnj } from "./zwnj";
 import { normalizeSpacing } from "./spacing";
+import { normalizeZwnj } from "./zwnj";
+
+export type { DigitStyle };
 
 export interface NormalizeOptions {
   characters?: boolean;
@@ -10,98 +12,84 @@ export interface NormalizeOptions {
   spacing?: boolean;
 }
 
-// الگوی خطی و ایمن در برابر ReDoS برای تشخیص URL و ایمیل
-const PROTECTED_TOKEN_PATTERN =
-  /https?:\/\/[^\s<>()[\]{}"'«»]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+export const DEFAULT_NORMALIZE_OPTIONS: Required<NormalizeOptions> = {
+  characters: true,
+  digits: "fa",
+  zwnj: true,
+  spacing: true,
+};
 
-const TRAILING_PUNCTUATION_PATTERN = /[.,،؛:!?؟]+$/;
+const PROTECTED_ENTITY_PATTERN =
+  /(?:https?:\/\/|www\.)[^\s،؛؟!()«»"[\]{}]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b[A-Za-z0-9_-]+\.(?:pdf|docx?|xlsx?|pptx?|txt|md|csv|json|xml|zip|tar|gz|png|jpe?g|svg|webp|mp4|mp3|ts|tsx|js|jsx|py|html|css)\b/gi;
 
-const MASK_START = "\uE000";
-const MASK_END = "\uE001";
-const MASK_RESTORE_PATTERN = /\uE000([\uE010-\uE019]+)\uE001/g;
+const MASK_PREFIX = "\uE000";
+const MASK_SUFFIX = "\uE001";
 
-function encodeMaskIndex(index: number): string {
-  return String(index)
-    .split("")
-    .map((digit) => String.fromCharCode(0xe010 + Number(digit)))
-    .join("");
-}
-
-function decodeMaskIndex(encoded: string): number {
-  let result = 0;
-  for (let i = 0; i < encoded.length; i += 1) {
-    result = result * 10 + (encoded.charCodeAt(i) - 0xe010);
-  }
-  return result;
-}
-
-function maskProtectedTokens(text: string): {
+function maskProtectedEntities(text: string): {
   maskedText: string;
-  tokens: string[];
+  restore: (normalizedText: string) => string;
 } {
-  const tokens: string[] = [];
+  const placeholders: string[] = [];
 
-  const maskedText = text.replace(PROTECTED_TOKEN_PATTERN, (match) => {
-    const trailingMatch = match.match(TRAILING_PUNCTUATION_PATTERN);
-    const trailing = trailingMatch ? trailingMatch[0] : "";
-    const core = trailing ? match.slice(0, -trailing.length) : match;
-
-    const index = tokens.length;
-    tokens.push(core);
-    return `${MASK_START}${encodeMaskIndex(index)}${MASK_END}${trailing}`;
+  const maskedText = text.replace(PROTECTED_ENTITY_PATTERN, (match) => {
+    const index = placeholders.length;
+    placeholders.push(match);
+    return `${MASK_PREFIX}${index}${MASK_SUFFIX}`;
   });
 
-  return { maskedText, tokens };
-}
-
-function restoreProtectedTokens(text: string, tokens: string[]): string {
-  if (tokens.length === 0) {
-    return text;
+  if (placeholders.length === 0) {
+    return {
+      maskedText: text,
+      restore: (normalizedText: string) => normalizedText,
+    };
   }
 
-  return text.replace(MASK_RESTORE_PATTERN, (fullMatch, encoded: string) => {
-    const index = decodeMaskIndex(encoded);
-    return tokens[index] ?? fullMatch;
-  });
+  return {
+    maskedText,
+    restore: (normalizedText: string) => {
+      let restored = normalizedText;
+      for (let i = 0; i < placeholders.length; i++) {
+        const placeholder = `${MASK_PREFIX}${i}${MASK_SUFFIX}`;
+        restored = restored.split(placeholder).join(placeholders[i]);
+      }
+      return restored;
+    },
+  };
 }
 
 export function normalizePersianText(
   text: string,
-  options: NormalizeOptions = {}
+  options: NormalizeOptions = {},
 ): string {
-  const {
-    characters = true,
-    digits = "fa",
-    zwnj = true,
-    spacing = true,
-  } = options;
-
-  const { maskedText, tokens } = maskProtectedTokens(text);
-  let result = maskedText;
-
-  if (characters) {
-    result = normalizeCharacters(result);
+  if (text.length === 0) {
+    return "";
   }
 
-  if (digits !== false) {
-    result = normalizeDigits(result, digits);
+  const resolved: Required<NormalizeOptions> = {
+    characters: options.characters ?? DEFAULT_NORMALIZE_OPTIONS.characters,
+    digits: options.digits !== undefined ? options.digits : DEFAULT_NORMALIZE_OPTIONS.digits,
+    zwnj: options.zwnj ?? DEFAULT_NORMALIZE_OPTIONS.zwnj,
+    spacing: options.spacing ?? DEFAULT_NORMALIZE_OPTIONS.spacing,
+  };
+
+  const { maskedText, restore } = maskProtectedEntities(text);
+  let current = maskedText;
+
+  if (resolved.characters) {
+    current = normalizeCharacters(current);
   }
 
-  if (zwnj) {
-    result = normalizeZwnj(result);
+  if (resolved.digits !== false) {
+    current = normalizeDigits(current, resolved.digits);
   }
 
-  if (spacing) {
-    result = normalizeSpacing(result);
+  if (resolved.zwnj) {
+    current = normalizeZwnj(current);
   }
 
-  return restoreProtectedTokens(result, tokens);
+  if (resolved.spacing) {
+    current = normalizeSpacing(current);
+  }
+
+  return restore(current);
 }
-
-export {
-  normalizeCharacters,
-  normalizeDigits,
-  normalizeZwnj,
-  normalizeSpacing,
-};
-export type { DigitStyle };

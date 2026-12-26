@@ -1,7 +1,7 @@
 import { countTokens as countO200kTokens } from "gpt-tokenizer/encoding/o200k_base";
 import { countTokens as countCl100kTokens } from "gpt-tokenizer/encoding/cl100k_base";
 
-export type ModelId = "gpt-4o" | "gpt-4";
+export type ModelId = "gpt-4o" | "gpt-4-turbo";
 
 export interface ModelProfile {
   id: ModelId;
@@ -32,8 +32,8 @@ export const MODEL_PROFILES: readonly ModelProfile[] = [
     countTokens: countO200kTokens,
   },
   {
-    id: "gpt-4",
-    name: "GPT-4 / 3.5",
+    id: "gpt-4-turbo",
+    name: "GPT-4 Turbo",
     tokenizerFamily: "cl100k_base (دقیق)",
     contextWindow: 128_000,
     contextWindowLabel: "128K",
@@ -58,7 +58,7 @@ export function estimateTokensByModel(text: string): ModelTokenEstimate[] {
     const estimatedTokens = profile.countTokens(text);
     const contextUsagePercent = Math.min(
       100,
-      (estimatedTokens / profile.contextWindow) * 100
+      (estimatedTokens / profile.contextWindow) * 100,
     );
 
     return {

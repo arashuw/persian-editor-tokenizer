@@ -1,118 +1,109 @@
 const ZWNJ = "\u200C";
+const PERSIAN_LETTER = "\\u0600-\\u06FF\\u0750-\\u077F\\uFB50-\\uFDFF\\uFE70-\\uFEFF";
 
-const PERSIAN_LETTER =
-  "\\u0621-\\u063A\\u0641-\\u064A\\u067E\\u0686\\u0698\\u06A9\\u06AF\\u06C0\\u06CC";
+const DUPLICATE_ZWNJ_REGEX = new RegExp(`${ZWNJ}{2,}`, "g");
+const LEADING_TRAILING_ZWNJ_REGEX = new RegExp(
+  `(^|[^${PERSIAN_LETTER}])${ZWNJ}+|${ZWNJ}+(?=$|[^${PERSIAN_LETTER}])`,
+  "gu",
+);
+const ZWNJ_AROUND_WHITESPACE_REGEX = new RegExp(
+  `[ \\t]*${ZWNJ}+[ \\t]*`,
+  "g",
+);
 
-// کلماتی که بعد از «می» (به‌معنی شراب یا اسم) می‌آیند و نباید با نیم‌فاصله بچسبند
-const MEY_FOLLOWING_EXCEPTIONS = new Set([
+const MI_PREFIX_REGEX = new RegExp(
+  `(^|[^${PERSIAN_LETTER}${ZWNJ}])(ن?می)[ \\t]+([${PERSIAN_LETTER}]+)`,
+  "gu",
+);
+
+const HA_SUFFIX_REGEX = new RegExp(
+  `([${PERSIAN_LETTER}]+)[ \\t]+(ها(?:ی|یی|یم|یت|یش|یمان|یتان|یشان)?)(?=$|[^${PERSIAN_LETTER}${ZWNJ}])`,
+  "gu",
+);
+
+const TAR_SUFFIX_REGEX = new RegExp(
+  `([${PERSIAN_LETTER}]+)[ \\t]+(تر(?:ین)?)(?=$|[^${PERSIAN_LETTER}${ZWNJ}])(?:[ \\t]+و[ \\t]+(تازه|خشک|تمیز)(?=$|[^${PERSIAN_LETTER}${ZWNJ}])(?![ \\t]+تر(?:ین)?(?=$|[^${PERSIAN_LETTER}${ZWNJ}])))?`,
+  "gu",
+);
+
+const MI_NO_ZWNJ_NEXT_WORDS = new Set([
   "ناب",
+  "خالص",
   "کهنه",
-  "گلگون",
-  "ارغوانی",
-  "سرخ",
-  "تلخ",
-  "شیرین",
-  "صافی",
-  "حرام",
-  "حلال",
+  "انگور",
+  "خوشگوار",
   "و",
-  "یا",
   "را",
-  "از",
-  "در",
-  "به",
-  "با",
-  "برای",
-  "تا",
-  "که",
-  "است",
-  "بود",
+  "هم",
+  "نیز",
 ]);
 
-// اسم‌هایی که «تر» بعد از آن‌ها صفت (به‌معنی خیس/مرطوب) است نه پسوند تفضیلی
-const TAR_PRECEDING_EXCEPTIONS = new Set([
+const TAR_NO_ZWNJ_PREV_WORDS = new Set([
   "لباس",
+  "پیراهن",
+  "دامن",
+  "پارچه",
   "زمین",
   "خاک",
   "هوا",
+  "موی",
   "مو",
-  "موهای",
   "دست",
+  "پا",
   "چشم",
-  "چوب",
-  "پارچه",
-  "حوله",
-  "کفش",
-  "جوراب",
-  "برگ",
-  "چمن",
-  "جاده",
-  "خیابان",
-  "دیوار",
-  "کاغذ",
+  "لب",
   "نان",
-  "سبزی",
+  "برنج",
   "میوه",
   "گل",
-  "پنبه",
-  "پشم",
+  "گیاه",
+  "چوب",
+  "برگ",
+  "کفش",
+  "جوراب",
 ]);
 
-const MEY_PREFIX_PATTERN = new RegExp(
-  `(^|[^\\p{L}\\u200C])(ن?می)[ \\t]+([${PERSIAN_LETTER}]+)`,
-  "gu"
-);
-
-const HA_SUFFIX_PATTERN = new RegExp(
-  `([${PERSIAN_LETTER}])[ \\t]+(ها(?:ی(?:ی|م|ت|ش|مان|تان|شان)?)?)(?=$|[^\\p{L}\\u200C])`,
-  "gu"
-);
-
-const TAR_SUFFIX_PATTERN = new RegExp(
-  `([${PERSIAN_LETTER}]+)[ \\t]+(تر(?:ین)?)(?=$|[^\\p{L}\\u200C])(?:[ \\t]+و[ \\t]+(تازه|خشک|تمیز)(?=$|[^\\p{L}\\u200C]))?`,
-  "gu"
-);
-
 export function normalizeZwnj(text: string): string {
-  return (
-    text
-      // ۱. تبدیل چند نیم‌فاصله‌ی پشت‌سرهم به یک نیم‌فاصله
-      .replace(/\u200C{2,}/g, ZWNJ)
-      // ۲. حذف نیم‌فاصله‌ی سرگردان در ابتدا یا انتهای کلمه
-      .replace(/(^|[ \t\r\n])\u200C/g, "$1")
-      .replace(/\u200C([ \t\r\n]|$)/g, "$1")
-      // ۳. افزودن نیم‌فاصله بعد از پیشوندهای «می» و «نمی» با رعایت استثناها
-      .replace(
-        MEY_PREFIX_PATTERN,
-        (fullMatch, boundary: string, prefix: string, nextWord: string) => {
-          if (prefix === "می" && MEY_FOLLOWING_EXCEPTIONS.has(nextWord)) {
-            return fullMatch;
-          }
-          return `${boundary}${prefix}${ZWNJ}${nextWord}`;
-        }
-      )
-      // ۴. افزودن نیم‌فاصله قبل از پسوند جمع «ها» و مشتقات آن
-      .replace(HA_SUFFIX_PATTERN, `$1${ZWNJ}$2`)
-      // ۵. افزودن نیم‌فاصله قبل از پسوندهای «تر» و «ترین» با رعایت استثناها
-      // ۵. افزودن نیم‌فاصله قبل از پسوندهای «تر» و «ترین» با رعایت استثناها
-      .replace(
-        TAR_SUFFIX_PATTERN,
-        (
-          fullMatch,
-          prevWord: string,
-          suffix: string,
-          idiomWord?: string
-        ) => {
-          if (
-            suffix === "تر" &&
-            (TAR_PRECEDING_EXCEPTIONS.has(prevWord) || Boolean(idiomWord))
-          ) {
-            return fullMatch;
-          }
-          return idiomWord
-            ? `${prevWord}${ZWNJ}${suffix} و ${idiomWord}`
-            : `${prevWord}${ZWNJ}${suffix}`;
-        }
-      )
+  if (text.length === 0) {
+    return "";
+  }
+
+  let result = text.replace(DUPLICATE_ZWNJ_REGEX, ZWNJ);
+  result = result.replace(ZWNJ_AROUND_WHITESPACE_REGEX, ZWNJ);
+  result = result.replace(LEADING_TRAILING_ZWNJ_REGEX, "$1");
+
+  result = result.replace(
+    MI_PREFIX_REGEX,
+    (fullMatch, boundary: string, prefix: string, nextWord: string) => {
+      if (prefix === "می" && MI_NO_ZWNJ_NEXT_WORDS.has(nextWord)) {
+        return fullMatch;
+      }
+      return `${boundary}${prefix}${ZWNJ}${nextWord}`;
+    },
   );
+
+  result = result.replace(
+    HA_SUFFIX_REGEX,
+    (_fullMatch, stem: string, suffix: string) => `${stem}${ZWNJ}${suffix}`,
+  );
+
+  result = result.replace(
+    TAR_SUFFIX_REGEX,
+    (
+      fullMatch,
+      stem: string,
+      suffix: string,
+      idiomTail: string | undefined,
+    ) => {
+      if (TAR_NO_ZWNJ_PREV_WORDS.has(stem)) {
+        return fullMatch;
+      }
+      if (idiomTail) {
+        return `${stem}${ZWNJ}${suffix} و ${idiomTail}`;
+      }
+      return `${stem}${ZWNJ}${suffix}`;
+    },
+  );
+
+  return result;
 }
